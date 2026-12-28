@@ -116,3 +116,36 @@ test('entering a final stage clears the deadline and prevents reopening', async 
   assert.equal((await send('PATCH', `${route}/stage`, { revision: 1, stage: 'Interview' })).status, 422);
   assert.equal((await send('POST', path, { company: 'Example', role: 'Intern', stage: 'Offer', nextAction })).status, 400);
 });
+
+test('snoozes and completes an active task without changing its deadline or application stage', async () => {
+  const nextAction = { title: 'Prepare for interview', dueAt: new Date(Date.now() + 7200000).toISOString() };
+  const row = await create({ stage: 'Interview', nextAction });
+  const id = new ObjectId(row._id);
+  const path = `/api/applications/${row._id}/next-action`;
+
+  const invalid = await send('PATCH', path, {
+    revision: 0, action: 'snooze', until: new Date(Date.now() - 60000).toISOString(),
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await store.applications.findOne({ _id: id })).revision, 0);
+
+  const until = new Date(Date.now() + 3600000).toISOString();
+  const snoozed = await send('PATCH', path, { revision: 0, action: 'snooze', until });
+  assert.equal(snoozed.status, 200);
+  assert.deepEqual(snoozed.body.nextAction, { ...nextAction, snoozedUntil: until });
+  const persisted = await store.applications.findOne({ _id: id });
+  assert.equal(persisted.nextAction.snoozedUntil.toISOString(), until);
+  assert.equal(persisted.nextAction.dueAt.toISOString(), nextAction.dueAt);
+
+  assert.equal((await send('PATCH', path, { revision: 0, action: 'complete' })).status, 409);
+  const done = await send('PATCH', path, { revision: 1, action: 'complete' });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.nextAction, null);
+  assert.equal(done.body.stage, row.stage);
+  assert.deepEqual(done.body.history, row.history);
+  const completed = await store.applications.findOne({ _id: id });
+  assert.equal(completed.nextAction, null);
+  assert.equal(completed.stage, row.stage);
+  assert.equal(completed.revision, 2);
+  assert.equal((await send('PATCH', path, { revision: 2, action: 'complete' })).status, 422);
+});

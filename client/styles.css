@@ -114,6 +114,21 @@ tr:hover td { background: #fbfaff; }
 .action-late { background: #fee9ef; color: #a92b48; }
 .action-arrow { color: var(--muted); align-self: center; }
 .deadlines-link { display: flex; justify-content: space-between; align-items: center; width: calc(100% - 36px); margin: 3px 18px 14px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); background: none; color: #5c38c9; font-weight: 650; font-size: 12px; }
+.queue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; align-items: start; }
+.queue-panel ul { list-style: none; margin: 0; padding: 0 16px 4px; }
+.queue-panel li { border-top: 1px solid var(--line); padding: 12px 0; }
+.queue-count { min-width: 25px; padding: 3px 6px; border-radius: 7px; background: #f0ebff; color: #5232ab; text-align: center; font-size: 12px; font-weight: 650; }
+.queue-empty { color: var(--muted); font-size: 13px; margin: 3px 18px 18px; }
+.queue-task { display: grid; grid-template-columns: 31px minmax(0, 1fr); gap: 9px; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.queue-task:hover strong { color: var(--purple); }
+.queue-task strong, .queue-task small { display: block; overflow-wrap: anywhere; }
+.queue-task strong { font-size: 14px; }
+.queue-task small { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.queue-task .late { color: #a92b48; }
+.queue-task .queue-snoozed { color: #5c38c9; }
+.queue-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 0 40px; }
+.queue-controls select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; color: inherit; font-size: 12px; max-width: 100%; }
+.queue-error { margin: 0 0 12px; }
 .page-title { padding: 16px 0 25px; }
 .page-title h1 { font-size: clamp(32px, 4vw, 44px); }
 .page-title p { margin-top: 9px; color: var(--muted); font-size: 14px; }

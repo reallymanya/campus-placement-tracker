@@ -27,6 +27,14 @@ const create = z.strictObject({
 const edit = z.strictObject(fields).partial().extend({ revision }).refine(
   value => Object.keys(value).length > 1, 'Provide at least one field to update.');
 const advance = z.strictObject({ revision, stage });
+const taskChange = z.discriminatedUnion('action', [
+  z.strictObject({ revision, action: z.literal('complete') }),
+  z.strictObject({
+    revision,
+    action: z.literal('snooze'),
+    until: z.iso.datetime({ offset: true }).transform(value => new Date(value)),
+  }),
+]);
 const filters = z.strictObject({ stage: stage.optional(), q: z.string().trim().max(80).optional() });
 
 class HttpError extends Error {
@@ -140,6 +148,24 @@ export function createApp({ applications, db, staticDir }) {
       $set: changes,
       $push: { history: { from: row.stage, to: target, at: now } },
     }));
+  });
+
+  app.patch('/api/applications/:id/next-action', async (req, res) => {
+    const id = idFrom(req.params.id);
+    const task = parse(taskChange, req.body);
+    const row = await get(id);
+    if (row.revision !== task.revision) {
+      throw new HttpError(409, 'This application changed. Review the latest version and try again.');
+    }
+    if (!row.nextAction || terminalStages.includes(row.stage)) {
+      throw new HttpError(422, 'This application has no active task.');
+    }
+    const now = new Date();
+    if (task.action === 'snooze' && task.until <= now) {
+      throw new HttpError(400, 'Choose a snooze time in the future.');
+    }
+    const changes = task.action === 'complete' ? { nextAction: null } : { 'nextAction.snoozedUntil': task.until };
+    res.json(await update(id, task.revision, { $set: { ...changes, updatedAt: now } }));
   });
 
   app.delete('/api/applications/:id', async (req, res) => {

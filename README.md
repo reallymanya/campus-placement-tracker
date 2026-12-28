@@ -6,7 +6,7 @@ A campus placement dashboard for tracking job applications, online assessments, 
 
 - Add, edit, search, filter, and delete applications.
 - See active assessments, interviews, deadlines due within seven days, and offers on the overview.
-- Track one dated next action per application. The deadlines view shows overdue actions first, then upcoming actions in chronological order.
+- Track one dated next action per application in **Daily Queue**. See overdue tasks, tasks due later today, and upcoming tasks. Mark a task done or snooze it for an hour or until 9 a.m. tomorrow in your local time.
 - Update an application's stage and see its timestamped history. Forward skips accommodate companies with different recruitment processes.
 - Use the dashboard on desktop or mobile. Application details open in a keyboard-accessible dialog.
 
@@ -30,7 +30,7 @@ For development with automatic reload, run `npm run dev` for the API and `npm ru
 
 1. On **Overview**, check the application counts and open the overdue action for Chargebee.
 2. Select **New application**. Enter `Campus Demo Labs` and `Software Developer Intern`. Set the next action to `Take online assessment` and pick a future deadline in your local timezone.
-3. Open **Deadlines** and confirm the assessment appears. Go to **Applications**, search for `Campus Demo`, and open the record.
+3. Open **Daily Queue** and confirm the assessment appears. Snooze it and check that its original deadline is still displayed. Go to **Applications**, search for `Campus Demo`, and open the record.
 4. Move it directly from **Applied** to **Interview**. Confirm the stage history shows both events.
 5. Choose **Edit details** and replace the next action with `Attend technical interview`. Refresh and confirm the change persists.
 6. Move the application to **Offer**. The record remains in the application list and its deadline clears.
@@ -71,6 +71,7 @@ The UI uses editorial hierarchy and whitespace from the [Squarespace template ga
 | GET | `/api/applications/:id` | Read a single application |
 | PATCH | `/api/applications/:id` | Edit details or set or clear the next action |
 | PATCH | `/api/applications/:id/stage` | Move to a valid stage and append a history event |
+| PATCH | `/api/applications/:id/next-action` | Complete or snooze the active task using the current application revision |
 | DELETE | `/api/applications/:id` | Delete the specified revision |
 
 The API returns a JSON error with a message and field details where applicable. It uses `400` for invalid input, `404` for missing records, `409` for stale revisions, `413` for oversized requests, and `422` for invalid stage operations. Unexpected server errors return a generic `500` response.
@@ -81,7 +82,7 @@ The API returns a JSON error with a message and field details where applicable. 
 | --- | --- |
 | `npm run test:quick` | Stage rules, validation before database access, malformed JSON, bad IDs, unknown routes, oversized requests, and health response |
 | `npm run test:integration` | Real MongoDB writes, date normalization, filters, edits, deletion, competing stage changes, and final-stage behavior |
-| `npm test` | Both test suites |
+| `npm test` | All tests, including queue grouping and task actions against MongoDB |
 | `npm run build` | Production client build |
 
 The integration suite creates and drops a uniquely named test database. It defaults to local MongoDB on port 27017. Set `TEST_MONGODB_URI` for another test server with create and drop access. It never uses `MONGODB_DB`.

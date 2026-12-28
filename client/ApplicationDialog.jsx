@@ -4,6 +4,7 @@ import { ArrowRight, BriefcaseBusiness, Check, Clock3, Pencil, Trash2, X } from 
 import { nextStages, stages, terminalStages } from '../shared/stages.js';
 import { api, dateText, StageBadge } from './ui.jsx';
 import { changedDetails, editableDetails } from './applicationEdit.js';
+import { isSnoozed } from './queue.js';
 
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -197,6 +198,8 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
           <div className="detail-action"><Clock3 size={18} /><div>
             <strong>{row.nextAction?.title ?? 'No next action scheduled'}</strong>
             {row.nextAction && <small>{dateText(row.nextAction.dueAt, true)}</small>}
+            {row.nextAction && isSnoozed(row.nextAction, Date.now()) &&
+              <small>Snoozed until {dateText(row.nextAction.snoozedUntil, true)}</small>}
           </div></div>
           {row.notes && <div className="notes"><h3>Notes</h3><p>{row.notes}</p></div>}
           {nextStages(row.stage).length > 0 && <form className="advance" onSubmit={updateStage}>

@@ -6,13 +6,15 @@ import {
 } from 'lucide-react';
 import { stages } from '../shared/stages.js';
 import { ApplicationDialog } from './ApplicationDialog.jsx';
+import { PlacementQueue } from './PlacementQueue.jsx';
+import { isSnoozed } from './queue.js';
 import { api, dateText, dueLabel, isOverdue, sortActions, StageBadge } from './ui.jsx';
 import './styles.css';
 
 const nav = [
   ['overview', 'Overview', LayoutGrid],
   ['applications', 'Applications', BriefcaseBusiness],
-  ['deadlines', 'Deadlines', CalendarDays],
+  ['queue', 'Daily Queue', CalendarDays],
 ];
 const metricTypes = [
   ['Applications', BriefcaseBusiness, 'purple'],
@@ -66,7 +68,7 @@ function Metrics({ rows, actions, navigate, setStage }) {
     {metricTypes.map(([label, Icon, color], index) => <button className="metric" key={label}
       onClick={() => {
         setStage(['All', 'In progress', 'All', 'Offer'][index]);
-        navigate(index === 2 ? 'deadlines' : 'applications', false);
+        navigate(index === 2 ? 'queue' : 'applications', false);
       }}>
       <span className={`metric-icon ${color}`}><Icon size={18} /></span>
       <ArrowUpRight className="metric-link" size={15} aria-hidden="true" />
@@ -113,10 +115,10 @@ function ApplicationList({ rows, query, setQuery, stage, setStage, onOpen, onAdd
   </section>;
 }
 
-function Deadlines({ rows, onOpen, full, onView }) {
-  const shown = full ? rows : rows.slice(0, 4);
+function NextActions({ rows, onOpen, onView }) {
+  const shown = rows.slice(0, 4);
   return <section className="panel deadlines" aria-labelledby="deadline-heading">
-    <div className="panel-heading"><div><h2 id="deadline-heading">{full ? 'All deadlines' : 'Next actions'}</h2>
+    <div className="panel-heading"><div><h2 id="deadline-heading">Next actions</h2>
       <p>Overdue first, then earliest due</p></div><span className="panel-icon"><CalendarDays size={18} /></span></div>
     {shown.length ? <ul>{shown.map(row => <li key={row._id}>
       <button className="action" onClick={() => onOpen(row)}>
@@ -128,7 +130,7 @@ function Deadlines({ rows, onOpen, full, onView }) {
         <ChevronRight size={15} className="action-arrow" />
       </button>
     </li>)}</ul> : <div className="empty"><CalendarDays size={25} /><strong>No deadlines to track</strong></div>}
-    {!full && shown.length > 0 && <button className="deadlines-link" onClick={onView}>View all deadlines <ArrowDownRight size={16} /></button>}
+    <button className="deadlines-link" onClick={onView}>Open daily queue <ArrowDownRight size={16} /></button>
   </section>;
 }
 
@@ -140,6 +142,7 @@ function App() {
   const [stage, setStage] = useState('All');
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState('');
+  const [now, setNow] = useState(Date.now);
 
   async function load(signal) {
     setError('');
@@ -153,7 +156,11 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
     load(controller.signal);
-    return () => controller.abort();
+    const clock = setInterval(() => setNow(Date.now()), 30000);
+    return () => {
+      controller.abort();
+      clearInterval(clock);
+    };
   }, []);
 
   function navigate(target, reset = true) {
@@ -175,7 +182,8 @@ function App() {
   }
 
   const actions = sortActions(rows ?? []);
-  const title = nav.find(([key]) => key === view)[1];
+  const visibleActions = actions.filter(row => !isSnoozed(row.nextAction, now));
+  const title = view === 'queue' ? 'Daily Placement Queue' : nav.find(([key]) => key === view)[1];
   return <div className="layout">
     <Sidebar view={view} navigate={navigate} />
     <div className="workspace">
@@ -184,10 +192,10 @@ function App() {
         <button className="primary" onClick={() => setSelected({ mode: 'create' })} disabled={rows === null}><Plus size={18} /> New application</button>
       </header>
       <main>
-        {view === 'overview' ? <Hero actions={actions} onOpen={row => setSelected({ row })} />
+        {view === 'overview' ? <Hero actions={visibleActions} onOpen={row => setSelected({ row })} />
           : <div className="page-title"><h1>{title}</h1><p>{view === 'applications'
             ? 'Manage your campus applications and track their progress.'
-            : 'See every upcoming and overdue application deadline.'}</p></div>}
+            : 'Review what needs attention and manage your next actions.'}</p></div>}
         {notice && <div className="notice" role="status"><CircleCheck size={18} /> {notice}
           <button className="icon-button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16} /></button></div>}
         {error ? <div className="panel empty" role="alert"><strong>{error}</strong>
@@ -195,12 +203,15 @@ function App() {
           : rows === null ? <div className="panel empty" role="status">Loading applications…</div>
             : <>
               {view === 'overview' && <Metrics rows={rows} actions={actions} navigate={navigate} setStage={setStage} />}
-              <div className={view === 'overview' ? 'dashboard-grid' : 'full-grid'}>
-                {view !== 'deadlines' && <ApplicationList rows={rows} query={query} setQuery={setQuery} stage={stage}
-                  setStage={setStage} onOpen={row => setSelected({ row })} onAdd={() => setSelected({ mode: 'create' })} />}
-                {view !== 'applications' && <Deadlines rows={actions} onOpen={row => setSelected({ row })}
-                  full={view === 'deadlines'} onView={() => navigate('deadlines')} />}
-              </div>
+              {view === 'queue'
+                ? <PlacementQueue actions={actions} now={now} onOpen={row => setSelected({ row })}
+                  onSync={sync} onRefresh={load} onNotice={setNotice} />
+                : <div className={view === 'overview' ? 'dashboard-grid' : 'full-grid'}>
+                  <ApplicationList rows={rows} query={query} setQuery={setQuery} stage={stage}
+                    setStage={setStage} onOpen={row => setSelected({ row })} onAdd={() => setSelected({ mode: 'create' })} />
+                  {view === 'overview' && <NextActions rows={visibleActions} onOpen={row => setSelected({ row })}
+                    onView={() => navigate('queue')} />}
+                </div>}
             </>}
       </main>
     </div>
