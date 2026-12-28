@@ -27,6 +27,8 @@ const create = z.strictObject({
 const edit = z.strictObject(fields).partial().extend({ revision }).refine(
   value => Object.keys(value).length > 1, 'Provide at least one field to update.');
 const advance = z.strictObject({ revision, stage });
+const addPrepItem = z.strictObject({ revision, title: z.string().trim().min(1).max(160) });
+const updatePrepItem = z.strictObject({ revision, done: z.boolean() });
 const taskChange = z.discriminatedUnion('action', [
   z.strictObject({ revision, action: z.literal('complete') }),
   z.strictObject({
@@ -166,6 +168,30 @@ export function createApp({ applications, db, staticDir }) {
     }
     const changes = task.action === 'complete' ? { nextAction: null } : { 'nextAction.snoozedUntil': task.until };
     res.json(await update(id, task.revision, { $set: { ...changes, updatedAt: now } }));
+  });
+
+  app.post('/api/applications/:id/prep-checklist', async (req, res) => {
+    const id = idFrom(req.params.id);
+    const { revision: expected, title } = parse(addPrepItem, req.body);
+    res.status(201).json(await update(id, expected, {
+      $set: { updatedAt: new Date() },
+      $push: { prepChecklist: { _id: new ObjectId(), title, done: false } },
+    }));
+  });
+
+  app.patch('/api/applications/:id/prep-checklist/:itemId', async (req, res) => {
+    const id = idFrom(req.params.id);
+    const itemId = idFrom(req.params.itemId);
+    const { revision: expected, done } = parse(updatePrepItem, req.body);
+    const row = await get(id);
+    if (row.revision !== expected) {
+      throw new HttpError(409, 'This application changed. Review the latest version and try again.');
+    }
+    const index = row.prepChecklist?.findIndex(item => itemId.equals(item._id)) ?? -1;
+    if (index === -1) throw new HttpError(404, 'Checklist item not found.');
+    res.json(await update(id, expected, {
+      $set: { [`prepChecklist.${index}.done`]: done, updatedAt: new Date() },
+    }));
   });
 
   app.delete('/api/applications/:id', async (req, res) => {

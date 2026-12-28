@@ -158,6 +158,19 @@ tr:hover td { background: #fbfaff; }
 .history { border-top: 1px solid var(--line); padding-top: 12px; }
 .history h3, .notes h3 { font-size: 14px; }
 .notes p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.prep-checklist { border-top: 1px solid var(--line); padding-top: 12px; }
+.prep-heading, .prep-add { display: flex; align-items: center; gap: 8px; }
+.prep-heading { justify-content: space-between; }
+.prep-heading h3 { font-size: 14px; }
+.prep-heading small { color: var(--muted); font-size: 12px; }
+.prep-checklist ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.prep-checklist li label { display: flex; align-items: start; gap: 9px; padding: 6px 0; font-size: 13px; cursor: pointer; }
+.prep-checklist input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--purple); }
+.prep-checklist li span { overflow-wrap: anywhere; min-width: 0; }
+.prep-done span { color: var(--muted); text-decoration: line-through; }
+.prep-add { margin-top: 8px; }
+.prep-add input { flex: 1; min-width: 0; border: 1px solid #dfe1ef; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.prep-add button { flex: none; }
 .history ol { list-style: none; margin: 8px 0 2px; padding: 0; }
 .history li { display: flex; align-items: start; gap: 8px; padding: 7px 0; font-size: 12px; }
 .history-marker { width: 8px; height: 8px; background: #7654e8; border-radius: 50%; margin-top: 4px; }

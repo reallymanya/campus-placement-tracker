@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, BriefcaseBusiness, Check, Clock3, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, Check, Clock3, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { nextStages, stages, terminalStages } from '../shared/stages.js';
 import { api, dateText, StageBadge } from './ui.jsx';
 import { changedDetails, editableDetails } from './applicationEdit.js';
@@ -44,6 +44,8 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
   const [editBase, setEditBase] = useState(initialRow);
   const [draft, setDraft] = useState(() => editableDetails(initialRow));
   const [createStage, setCreateStage] = useState('Applied');
+  const [prepTitle, setPrepTitle] = useState('');
+  const prepItems = row?.prepChecklist ?? [];
   const editing = mode === 'edit' || mode === 'create';
   const base = row ? `/applications/${row._id}` : '/applications';
 
@@ -145,6 +147,29 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
     }), next => saved(next, `Moved to ${next.stage}.`));
   }
 
+  function addPrepItem(event) {
+    event.preventDefault();
+    const title = prepTitle.trim();
+    if (busy || !title) return;
+    perform(() => api(`${base}/prep-checklist`, {
+      method: 'POST', body: { revision: row.revision, title },
+    }), updated => {
+      setRow(updated);
+      onSync(updated);
+      setPrepTitle('');
+    });
+  }
+
+  function togglePrepItem(item, done) {
+    if (busy) return;
+    perform(() => api(`${base}/prep-checklist/${item._id}`, {
+      method: 'PATCH', body: { revision: row.revision, done },
+    }), updated => {
+      setRow(updated);
+      onSync(updated);
+    });
+  }
+
   function remove() {
     perform(() => api(base, { method: 'DELETE', body: { revision: row.revision } }), () => onDeleted(row._id));
   }
@@ -202,6 +227,26 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
               <small>Snoozed until {dateText(row.nextAction.snoozedUntil, true)}</small>}
           </div></div>
           {row.notes && <div className="notes"><h3>Notes</h3><p>{row.notes}</p></div>}
+          <section className="prep-checklist" aria-labelledby="prep-heading">
+            <div className="prep-heading">
+              <h3 id="prep-heading">Interview prep</h3>
+              <small role="status">{prepItems.filter(item => item.done).length} of {prepItems.length} done</small>
+            </div>
+            {prepItems.length > 0 && <ul>
+              {prepItems.map(item => <li key={item._id}>
+                <label className={item.done ? 'prep-done' : undefined}>
+                  <input type="checkbox" checked={item.done} disabled={busy}
+                    onChange={event => togglePrepItem(item, event.target.checked)} />
+                  <span>{item.title}</span>
+                </label>
+              </li>)}
+            </ul>}
+            <form className="prep-add" onSubmit={addPrepItem}>
+              <input aria-label="New interview prep item" placeholder="e.g. Practise SQL joins"
+                value={prepTitle} onChange={event => setPrepTitle(event.target.value)} required maxLength={160} readOnly={busy} />
+              <button className="secondary small" disabled={busy || !prepTitle.trim()}><Plus size={15} /> Add item</button>
+            </form>
+          </section>
           {nextStages(row.stage).length > 0 && <form className="advance" onSubmit={updateStage}>
             <label>Move to stage<select value={chosenStage} onChange={event => setChosenStage(event.target.value)} required>
               <option value="">Select stage</option>

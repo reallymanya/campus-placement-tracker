@@ -7,6 +7,7 @@ A campus placement dashboard for tracking job applications, online assessments, 
 - Add, edit, search, filter, and delete applications.
 - See active assessments, interviews, deadlines due within seven days, and offers on the overview.
 - Track one dated next action per application in **Daily Queue**. See overdue tasks, tasks due later today, and upcoming tasks. Mark a task done or snooze it for an hour or until 9 a.m. tomorrow in your local time.
+- Open an application to add interview prep items, check them off, and see progress.
 - Update an application's stage and see its timestamped history. Forward skips accommodate companies with different recruitment processes.
 - Use the dashboard on desktop or mobile. Application details open in a keyboard-accessible dialog.
 
@@ -72,6 +73,8 @@ The UI uses editorial hierarchy and whitespace from the [Squarespace template ga
 | PATCH | `/api/applications/:id` | Edit details or set or clear the next action |
 | PATCH | `/api/applications/:id/stage` | Move to a valid stage and append a history event |
 | PATCH | `/api/applications/:id/next-action` | Complete or snooze the active task using the current application revision |
+| POST | `/api/applications/:id/prep-checklist` | Add an interview prep item |
+| PATCH | `/api/applications/:id/prep-checklist/:itemId` | Set an interview prep item's completion status |
 | DELETE | `/api/applications/:id` | Delete the specified revision |
 
 The API returns a JSON error with a message and field details where applicable. It uses `400` for invalid input, `404` for missing records, `409` for stale revisions, `413` for oversized requests, and `422` for invalid stage operations. Unexpected server errors return a generic `500` response.

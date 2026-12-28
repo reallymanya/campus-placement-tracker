@@ -149,3 +149,34 @@ test('snoozes and completes an active task without changing its deadline or appl
   assert.equal(completed.revision, 2);
   assert.equal((await send('PATCH', path, { revision: 2, action: 'complete' })).status, 422);
 });
+
+test('adds and checks off prep items independently for each application', async () => {
+  const deadline = { title: 'Attend interview', dueAt: '2027-01-08T09:00:00.000Z' };
+  const row = await create({ stage: 'Interview', nextAction: deadline });
+  const other = await create({ company: 'Another Campus Lab' });
+  const route = `${path}/${row._id}/prep-checklist`;
+  assert.equal((await send('POST', route, { revision: 0, title: '   ' })).status, 400);
+
+  const first = await send('POST', route, { revision: 0, title: '  Practise SQL joins  ' });
+  assert.equal(first.status, 201);
+  const [item] = first.body.prepChecklist;
+  assert.equal(item.title, 'Practise SQL joins');
+  assert.equal(item.done, false);
+  const second = await send('POST', route, { revision: 1, title: 'Review project walkthrough' });
+  assert.equal(second.status, 201);
+  assert.equal((await send('PATCH', `${path}/${other._id}/prep-checklist/${item._id}`, { revision: 0, done: true })).status, 404);
+  assert.equal((await send('PATCH', `${route}/${item._id}`, { revision: 1, done: true })).status, 409);
+
+  const checked = await send('PATCH', `${route}/${item._id}`, { revision: 2, done: true });
+  assert.equal(checked.status, 200);
+  assert.deepEqual(checked.body.prepChecklist.map(entry => entry.done), [true, false]);
+  const persisted = (await send('GET', `${path}/${row._id}`)).body;
+  assert.equal(persisted.stage, row.stage);
+  assert.deepEqual(persisted.history, row.history);
+  assert.deepEqual(persisted.nextAction, deadline);
+  assert.deepEqual(persisted.prepChecklist, checked.body.prepChecklist);
+
+  const reopened = await send('PATCH', `${route}/${item._id}`, { revision: 3, done: false });
+  assert.equal(reopened.status, 200);
+  assert.deepEqual(reopened.body.prepChecklist.map(entry => entry.done), [false, false]);
+});
