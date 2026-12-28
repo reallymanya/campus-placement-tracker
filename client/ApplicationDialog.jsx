@@ -3,30 +3,33 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowRight, BriefcaseBusiness, Check, Clock3, Pencil, Trash2, X } from 'lucide-react';
 import { nextStages, stages, terminalStages } from '../shared/stages.js';
 import { api, dateText, StageBadge } from './ui.jsx';
+import { changedDetails, editableDetails } from './applicationEdit.js';
 
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function localInput(date) {
-  if (!date) return '';
-  const input = new Date(date);
-  return new Date(+input - input.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-
-function ApplicationForm({ row, onSubmit }) {
-  const [stage, setStage] = useState(row?.stage ?? 'Applied');
+function ApplicationForm({ creating, stage, setStage, draft, setDraft, onSubmit }) {
   const canSchedule = !terminalStages.includes(stage);
+  function field(key) {
+    return { value: draft[key], onChange: event => setDraft({ ...draft, [key]: event.target.value }) };
+  }
+  function actionField(key) {
+    return {
+      value: draft.nextAction[key],
+      onChange: event => setDraft({ ...draft, nextAction: { ...draft.nextAction, [key]: event.target.value } }),
+    };
+  }
   return <form id="application-form" className="dialog-form" onSubmit={onSubmit}>
-    <label>Company<input name="company" required maxLength={80} defaultValue={row?.company} placeholder="e.g. Frigga Cloud" /></label>
-    <label>Role<input name="role" required maxLength={100} defaultValue={row?.role} placeholder="e.g. Software Developer Intern" /></label>
-    {!row && <label>Stage<select name="stage" value={stage} onChange={event => setStage(event.target.value)}>
+    <label>Company<input name="company" required maxLength={80} {...field('company')} placeholder="e.g. Frigga Cloud" /></label>
+    <label>Role<input name="role" required maxLength={100} {...field('role')} placeholder="e.g. Software Developer Intern" /></label>
+    {creating && <label>Stage<select name="stage" value={stage} onChange={event => setStage(event.target.value)}>
       {stages.map(value => <option key={value}>{value}</option>)}
     </select></label>}
     {canSchedule && <>
       <label>Next action <small>Optional</small><input name="action" maxLength={100}
-        defaultValue={row?.nextAction?.title} placeholder="e.g. Submit assessment" /></label>
-      <label>Deadline <small>{localZone}</small><input name="dueAt" type="datetime-local" defaultValue={localInput(row?.nextAction?.dueAt)} /></label>
+        {...actionField('title')} placeholder="e.g. Submit assessment" /></label>
+      <label>Deadline <small>{localZone}</small><input name="dueAt" type="datetime-local" {...actionField('dueAt')} /></label>
     </>}
-    <label>Notes <small>Optional</small><textarea name="notes" maxLength={1500} defaultValue={row?.notes} rows={3} /></label>
+    <label>Notes <small>Optional</small><textarea name="notes" maxLength={1500} {...field('notes')} rows={3} /></label>
   </form>;
 }
 
@@ -37,14 +40,31 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const [formVersion, setFormVersion] = useState(0);
+  const [editBase, setEditBase] = useState(initialRow);
+  const [draft, setDraft] = useState(() => editableDetails(initialRow));
+  const [createStage, setCreateStage] = useState('Applied');
   const editing = mode === 'edit' || mode === 'create';
   const base = row ? `/applications/${row._id}` : '/applications';
 
   function changeMode(next) {
+    if (next === 'edit') {
+      setEditBase(row);
+      setDraft(editableDetails(row));
+    }
     setMode(next);
     setError('');
     setConflict(false);
+  }
+
+  function resolveConflict(keepDraft) {
+    const latest = editableDetails(row);
+    const changes = keepDraft
+      ? changedDetails(editableDetails(editBase), draft, !terminalStages.includes(row.stage))
+      : {};
+    setDraft({ ...latest, ...changes });
+    setEditBase(row);
+    setConflict(false);
+    setError('');
   }
 
   async function perform(operation, onSuccess) {
@@ -88,20 +108,30 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
 
   function submit(event) {
     event.preventDefault();
-    if (conflict) return;
-    const values = new FormData(event.currentTarget);
-    const title = values.get('action')?.trim();
-    const date = values.get('dueAt');
-    if (Boolean(title) !== Boolean(date)) {
-      setError('Enter both a next action and a deadline, or leave both empty.');
+    if (busy || conflict) return;
+    const stage = row ? editBase.stage : createStage;
+    const canSchedule = !terminalStages.includes(stage);
+    const baseline = editableDetails(editBase);
+    const details = row ? changedDetails(baseline, draft, canSchedule) : draft;
+    const { nextAction, ...fields } = details;
+    const body = { ...fields };
+    if (nextAction) {
+      const title = canSchedule ? nextAction.title.trim() : '';
+      const date = canSchedule ? nextAction.dueAt : '';
+      const deadline = date && (row && date === baseline.nextAction.dueAt
+        ? new Date(editBase.nextAction.dueAt) : new Date(date));
+      if (Boolean(title) !== Boolean(date) || (deadline && !Number.isFinite(+deadline))) {
+        setError('Enter both a next action and a valid deadline, or leave both empty.');
+        return;
+      }
+      body.nextAction = title ? { title, dueAt: deadline.toISOString() } : null;
+    }
+    if (row && !Object.keys(body).length) {
+      changeMode('view');
       return;
     }
-    const body = {
-      company: values.get('company'), role: values.get('role'), notes: values.get('notes'),
-      nextAction: title ? { title, dueAt: new Date(date).toISOString() } : null,
-    };
     if (row) body.revision = row.revision;
-    else body.stage = values.get('stage');
+    else body.stage = createStage;
     perform(() => api(base, { method: row ? 'PATCH' : 'POST', body }),
       next => saved(next, row ? 'Application updated.' : 'Application added.'));
   }
@@ -144,15 +174,12 @@ export function ApplicationDialog({ initialRow, onClose, onSync, onSaved, onDele
             {row.nextAction && <p>{row.nextAction.title} · {dateText(row.nextAction.dueAt, true)}</p>}
             {row.notes && <p>{row.notes}</p>}
             <div className="inline-actions">
-              <button className="secondary small" onClick={() => {
-                setFormVersion(value => value + 1);
-                setConflict(false);
-                setError('');
-              }}>Use latest details</button>
-              <button className="text-button" onClick={() => { setConflict(false); setError(''); }}>Keep my draft</button>
+              <button className="secondary small" onClick={() => resolveConflict(false)}>Use latest details</button>
+              <button className="text-button" onClick={() => resolveConflict(true)}>Keep my draft</button>
             </div>
           </div>}
-          <ApplicationForm key={formVersion} row={row} onSubmit={submit} />
+          <ApplicationForm creating={!row} stage={editBase?.stage ?? createStage} setStage={setCreateStage}
+            draft={draft} setDraft={setDraft} onSubmit={submit} />
           <div className="dialog-footer">
             {row ? <button className="secondary" disabled={busy} onClick={() => changeMode('view')}>Cancel</button>
               : <Dialog.Close asChild><button className="secondary" disabled={busy}>Cancel</button></Dialog.Close>}

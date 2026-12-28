@@ -87,6 +87,23 @@ test('allows one competing transition and persists exactly one history entry', a
   assert.equal((await send('PATCH', route, { revision: 1, stage: 'Assessment' })).status, 422);
 });
 
+test('rejects an incomplete next action without changing the stored application', async () => {
+  const nextAction = { title: 'Attend interview', dueAt: '2027-01-03T10:30:00Z' };
+  const row = await create({ nextAction, notes: 'Original notes' });
+  const id = new ObjectId(row._id);
+  const original = await store.applications.findOne({ _id: id });
+  assert.ok(original);
+
+  const result = await send('PATCH', `${path}/${row._id}`, {
+    revision: row.revision,
+    notes: 'These notes must not be saved',
+    nextAction: { title: 'Reschedule interview' },
+  });
+  assert.equal(result.status, 400);
+  assert.equal(result.body.error.details[0].field, 'nextAction.dueAt');
+  assert.deepEqual(await store.applications.findOne({ _id: id }), original);
+});
+
 test('entering a final stage clears the deadline and prevents reopening', async () => {
   const nextAction = { title: 'Attend interview', dueAt: '2027-01-03T10:30:00Z' };
   const row = await create({ stage: 'Interview', nextAction });

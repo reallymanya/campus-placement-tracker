@@ -61,6 +61,24 @@ test('HTTP contract returns structured validation errors before calling the data
   assert.deepEqual(response.body.error.details.map(issue => issue.field), ['company', 'nextAction.dueAt']);
 });
 
+test('HTTP rejects incomplete next actions and impossible calendar dates before database access', async () => {
+  const cases = [
+    { nextAction: { title: 'Interview' }, field: 'nextAction.dueAt' },
+    { nextAction: { dueAt: '2027-02-28T10:30:00Z' }, field: 'nextAction.title' },
+    { nextAction: { title: 'Interview', dueAt: '2027-02-30T10:30:00Z' }, field: 'nextAction.dueAt' },
+  ];
+  for (const { nextAction, field } of cases) {
+    const responses = await Promise.all([
+      request(app, 'POST', path, JSON.stringify({ company: 'Campus Labs', role: 'Intern', nextAction })),
+      request(app, 'PATCH', `${path}/${new ObjectId()}`, JSON.stringify({ revision: 0, nextAction })),
+    ]);
+    for (const response of responses) {
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error.details[0].field, field);
+    }
+  }
+});
+
 test('HTTP rejects malformed JSON, invalid IDs, unknown routes, and oversized bodies', async () => {
   assert.equal((await request(app, 'POST', path, '{')).status, 400);
   assert.equal((await request(app, 'GET', `${path}/incorrect`)).status, 400);
