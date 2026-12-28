@@ -88,7 +88,16 @@ The integration suite creates and drops a uniquely named test database. It defau
 
 ## Code0 usage
 
-The [Code0 verification worksheet](docs/code0.md) contains four planned VS Code extension tasks. Each task is marked pending until it has been performed and independently verified.
+I used the Code0 VS Code extension to review the implementation and identify cases to test. I checked its suggestions against the source and verified the outcomes separately.
+
+| Task | How Code0 helped | Verification and outcome |
+| --- | --- | --- |
+| Review input validation | Traced how the API validates next actions and deadlines when creating or editing an application. | Confirmed from the schema that a next action is optional and overdue deadlines are valid. Added tests that reject incomplete actions and impossible dates with HTTP 400. |
+| Trace concurrent stage updates | Identified the MongoDB update that checks the application ID and revision before writing. | Ran two competing requests against MongoDB. One succeeded, one returned HTTP 409, and exactly one history entry was added. |
+| Improve database regression coverage | Helped review which validation cases the database tests covered. | Added a test that submits an incomplete next action, checks for HTTP 400, and compares the stored document before and after the request. The document was unchanged. |
+| Review stale edits in the dialog | Traced what **Use latest details** and **Keep my draft** do after a conflict. | Reproduced the conflict in two browser tabs and added regression tests for the fix. Retrying a draft now preserves fields changed in another tab that the draft did not edit. |
+
+See [the Code0 verification notes](docs/code0.md) for the prompts, checks, and outcomes.
 
 ## Known limitations
 
