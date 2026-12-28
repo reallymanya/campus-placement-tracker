@@ -8,6 +8,7 @@ A campus placement dashboard for tracking job applications, online assessments, 
 - See active assessments, interviews, deadlines due within seven days, and offers on the overview.
 - Track one dated next action per application in **Daily Queue**. See overdue tasks, tasks due later today, and upcoming tasks. Mark a task done or snooze it for an hour or until 9 a.m. tomorrow in your local time.
 - Open an application to add interview prep items, check them off, and see progress.
+- Import a recruiter email as a draft. Review it, then save it as a new application or apply a stage change to an existing one.
 - Update an application's stage and see its timestamped history. Forward skips accommodate companies with different recruitment processes.
 - Use the dashboard on desktop or mobile. Application details open in a keyboard-accessible dialog.
 
@@ -26,6 +27,14 @@ npm start
 Open <http://127.0.0.1:3001>. Seeding is optional and adds eight fictional applications. Re-running the seed command preserves existing records and their edits. If you use a different MongoDB instance, set `MONGODB_URI` and `MONGODB_DB` in `.env`.
 
 For development with automatic reload, run `npm run dev` for the API and `npm run client` for Vite in separate terminals. Open <http://127.0.0.1:5173>.
+
+## Gmail import
+
+Open **Gmail** in the tracker and paste a recruiter email, or select a message if direct Gmail access is configured. For pasted emails, put `Subject:` and `From:` at the top if available. Review the suggested company, role, and stage. A deadline is suggested only when the message labels it and gives an ISO timestamp with a timezone. You can enter other deadlines during review.
+
+Direct Gmail access is optional. Enable the Gmail API in a Google Cloud project, configure its OAuth consent screen, and create an OAuth client of type **Web application**. Add the exact origin you use (for example, `http://localhost:3002`) to **Authorized JavaScript origins**. For an app in testing mode, add the Gmail account as a test user. Set `VITE_GOOGLE_CLIENT_ID` in the branch's local `.env` and rebuild or restart Vite.
+
+The connection requests Gmail read access. Search results show sender and subject, and message contents are read when you select a result. The access token and email text stay in browser memory. The tracker saves only the application fields or stage change you confirm.
 
 ## Short demo
 

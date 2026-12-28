@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Clock3 } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { api, dateText } from './ui.jsx';
 import { groupTasks, isSnoozed } from './queue.js';
 
@@ -46,26 +46,24 @@ export function PlacementQueue({ actions, now, onOpen, onSync, onRefresh, onNoti
 
   return <>
     {error && <p className="dialog-error queue-error" role="alert">{error}</p>}
-    <div className="queue-grid">
-      {sections.map(([key, label, empty]) => <section key={key} className="panel queue-panel" aria-labelledby={`queue-${key}`}>
-        <div className="panel-heading">
-          <h2 id={`queue-${key}`}>{label}</h2>
-          <span className="queue-count" aria-label={`${groups[key].length} tasks`}>{groups[key].length}</span>
-        </div>
+    <div className="panel queue-list">
+      {sections.map(([key, label, empty]) => <section key={key} className="queue-section" aria-labelledby={`queue-${key}`}>
+        <h2 id={`queue-${key}`}>{label}</h2>
         {groups[key].length === 0 ? <p className="queue-empty">{empty}</p> : <ul>
           {groups[key].map(row => {
             const action = row.nextAction;
             const snoozed = isSnoozed(action, now);
             return <li key={row._id}>
               <button className="queue-task" type="button" onClick={() => onOpen(row)}>
-                <span className={`action-icon ${key === 'overdue' ? 'action-late' : ''}`}><Clock3 size={16} /></span>
                 <span>
                   <strong>{action.title}</strong>
                   <small>{row.company} · {row.role}</small>
-                  <small className={key === 'overdue' ? 'late' : ''}>Deadline {dateText(action.dueAt, true)}</small>
-                  {snoozed && <small className="queue-snoozed">Snoozed until {dateText(action.snoozedUntil, true)}</small>}
                 </span>
               </button>
+              <div className="queue-timing">
+                <small className={key === 'overdue' ? 'late' : ''}>{dateText(action.dueAt, true)}</small>
+                {snoozed && <small>Snoozed until {dateText(action.snoozedUntil, true)}</small>}
+              </div>
               <div className="queue-controls" aria-busy={busyId === row._id}>
                 <button className="secondary small" type="button" disabled={busyId !== null}
                   aria-label={`Mark done: ${action.title} at ${row.company}`}

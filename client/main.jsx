@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownRight, ArrowUpRight, BriefcaseBusiness, CalendarDays, ChevronRight,
-  CircleCheck, Clock3, LayoutGrid, ListFilter, Plus, Search, Target, TrendingUp, X,
+  CircleCheck, Clock3, LayoutGrid, ListFilter, Mail, Plus, Search, Target, TrendingUp, X,
 } from 'lucide-react';
 import { stages } from '../shared/stages.js';
 import { ApplicationDialog } from './ApplicationDialog.jsx';
+import { EmailImport } from './EmailImport.jsx';
 import { PlacementQueue } from './PlacementQueue.jsx';
 import { isSnoozed } from './queue.js';
 import { api, dateText, dueLabel, isOverdue, sortActions, StageBadge } from './ui.jsx';
@@ -15,6 +16,7 @@ const nav = [
   ['overview', 'Overview', LayoutGrid],
   ['applications', 'Applications', BriefcaseBusiness],
   ['queue', 'Daily Queue', CalendarDays],
+  ['import', 'Gmail', Mail],
 ];
 const metricTypes = [
   ['Applications', BriefcaseBusiness, 'purple'],
@@ -183,7 +185,8 @@ function App() {
 
   const actions = sortActions(rows ?? []);
   const visibleActions = actions.filter(row => !isSnoozed(row.nextAction, now));
-  const title = view === 'queue' ? 'Daily Placement Queue' : nav.find(([key]) => key === view)[1];
+  const title = view === 'queue' ? 'Daily Placement Queue'
+    : view === 'import' ? 'Import from Gmail' : nav.find(([key]) => key === view)[1];
   return <div className="layout">
     <Sidebar view={view} navigate={navigate} />
     <div className="workspace">
@@ -193,9 +196,8 @@ function App() {
       </header>
       <main>
         {view === 'overview' ? <Hero actions={visibleActions} onOpen={row => setSelected({ row })} />
-          : <div className="page-title"><h1>{title}</h1><p>{view === 'applications'
-            ? 'Manage your campus applications and track their progress.'
-            : 'Review what needs attention and manage your next actions.'}</p></div>}
+          : <div className={`page-title ${view === 'queue' ? 'queue-title' : ''}`}><h1>{title}</h1>
+            {view === 'applications' && <p>Manage your campus applications and track their progress.</p>}</div>}
         {notice && <div className="notice" role="status"><CircleCheck size={18} /> {notice}
           <button className="icon-button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16} /></button></div>}
         {error ? <div className="panel empty" role="alert"><strong>{error}</strong>
@@ -203,7 +205,13 @@ function App() {
           : rows === null ? <div className="panel empty" role="status">Loading applications…</div>
             : <>
               {view === 'overview' && <Metrics rows={rows} actions={actions} navigate={navigate} setStage={setStage} />}
-              {view === 'queue'
+              {view === 'import'
+                ? <EmailImport rows={rows} onRefresh={load} onSaved={(row, message) => {
+                  sync(row);
+                  setNotice(message);
+                  navigate('applications');
+                }} />
+                : view === 'queue'
                 ? <PlacementQueue actions={actions} now={now} onOpen={row => setSelected({ row })}
                   onSync={sync} onRefresh={load} onNotice={setNotice} />
                 : <div className={view === 'overview' ? 'dashboard-grid' : 'full-grid'}>
