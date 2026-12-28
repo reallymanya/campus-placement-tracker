@@ -35,7 +35,17 @@ For development with automatic reload, run `npm run dev` for the API and `npm ru
 5. Choose **Edit details** and replace the next action with `Attend technical interview`. Refresh and confirm the change persists.
 6. Move the application to **Offer**. The record remains in the application list and its deadline clears.
 
-The [Verify MERN app workflow](.github/workflows/verify.yml) captures desktop and mobile previews of the seeded dashboard. Find both PNGs in the `dashboard-previews` artifact of a successful run.
+## Screenshots
+
+Desktop and mobile views of the dashboard with fictional sample applications.
+
+### Desktop
+
+![Desktop dashboard showing application stages and upcoming deadlines](docs/screenshots/dashboard.png)
+
+### Mobile
+
+![Mobile dashboard showing the same applications and deadlines in a single column](docs/screenshots/dashboard-mobile.png)
 
 ## Architecture
 
