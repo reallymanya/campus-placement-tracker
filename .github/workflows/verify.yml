@@ -1,0 +1,50 @@
+name: Verify MERN app
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      MONGODB_DB: placement_tracker_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Start the seeded production app
+        run: |
+          npm run seed
+          npm start > /tmp/placement-tracker.log 2>&1 &
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3001/api/health
+      - name: Capture desktop and mobile previews
+        run: |
+          npx --yes playwright@1.58.2 install --with-deps chromium
+          mkdir -p preview
+          npx --yes playwright@1.58.2 screenshot --wait-for-selector 'tbody tr' --viewport-size '1440,1000' --full-page http://127.0.0.1:3001 preview/dashboard.png
+          npx --yes playwright@1.58.2 screenshot --wait-for-selector 'tbody tr' --viewport-size '390,844' --full-page http://127.0.0.1:3001 preview/dashboard-mobile.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-previews
+          path: preview/

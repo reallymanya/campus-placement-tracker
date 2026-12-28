@@ -1,0 +1,88 @@
+# Placement Tracker
+
+A campus placement dashboard for tracking job applications, online assessments, interviews, and offer decisions. It brings deadlines and application history into one place so students can see what to do next.
+
+## Features
+
+- Add, edit, search, filter, and delete applications.
+- See active assessments, interviews, deadlines due within seven days, and offers on the overview.
+- Track one dated next action per application. The deadlines view shows overdue actions first, then upcoming actions in chronological order.
+- Update an application's stage and see its timestamped history. Forward skips accommodate companies with different recruitment processes.
+- Use the dashboard on desktop or mobile. Application details open in a keyboard-accessible dialog.
+
+## Run locally
+
+Requirements are Node.js 22.12 or later, npm, and a running MongoDB instance. The default URI points to local MongoDB on port 27017.
+
+```bash
+npm ci
+cp .env.example .env
+npm run seed
+npm run build
+npm start
+```
+
+Open <http://127.0.0.1:3001>. Seeding is optional and adds eight fictional applications. Re-running the seed command preserves existing records and their edits. If you use a different MongoDB instance, set `MONGODB_URI` and `MONGODB_DB` in `.env`.
+
+For development with automatic reload, run `npm run dev` for the API and `npm run client` for Vite in separate terminals. Open <http://127.0.0.1:5173>.
+
+## Short demo
+
+1. On **Overview**, check the application counts and open the overdue action for Chargebee.
+2. Select **New application**. Enter `Campus Demo Labs` and `Software Developer Intern`. Set the next action to `Take online assessment` and pick a future deadline in your local timezone.
+3. Open **Deadlines** and confirm the assessment appears. Go to **Applications**, search for `Campus Demo`, and open the record.
+4. Move it directly from **Applied** to **Interview**. Confirm the stage history shows both events.
+5. Choose **Edit details** and replace the next action with `Attend technical interview`. Refresh and confirm the change persists.
+6. Move the application to **Offer**. The record remains in the application list and its deadline clears.
+
+The [Verify MERN app workflow](.github/workflows/verify.yml) captures desktop and mobile previews of the seeded dashboard. Find both PNGs in the `dashboard-previews` artifact of a successful run.
+
+## Architecture
+
+| Layer | Responsibility |
+| --- | --- |
+| React, Vite, Radix Dialog, Lucide | Dashboard, client-side filters, accessible dialogs, and validation feedback |
+| Node.js, Express, Zod | JSON API, input validation, stage rules, and error responses |
+| MongoDB native driver | Application persistence and atomic conditional writes |
+
+An application document has company, role, notes, stage, an optional next action, stage history, and a revision number. The client sends the revision when it edits, advances, or deletes a record. MongoDB only applies the operation if the stored revision matches. A stage change uses one atomic write to set the stage, append the history event, and increment the revision. A competing write receives `409 Conflict`, and the dialog loads the latest revision.
+
+Stage transitions move forward through **Applied**, **Assessment**, and **Interview**. **Offer** and **Rejected** are final. On entering a final stage, that same write clears the outstanding action. MongoDB stores deadlines in UTC, and the client displays them in the browser’s timezone.
+
+The UI uses editorial hierarchy and whitespace from the [Squarespace template gallery](https://www.squarespace.com/templates/browse/topic/popular-designs), compact dashboard layouts from [Recent](https://recent.design/) and [shadcn/ui](https://ui.shadcn.com/blocks?category=dashboard), and a CSS-only glow for the overview header inspired by [Aceternity UI](https://ui.aceternity.com/). The layouts and styling are custom.
+
+## API
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET | `/api/health` | Ping MongoDB and return service status |
+| GET | `/api/applications` | List applications, optionally filtered by `q` or `stage` |
+| POST | `/api/applications` | Create an application and its initial history event |
+| GET | `/api/applications/:id` | Read a single application |
+| PATCH | `/api/applications/:id` | Edit details or set or clear the next action |
+| PATCH | `/api/applications/:id/stage` | Move to a valid stage and append a history event |
+| DELETE | `/api/applications/:id` | Delete the specified revision |
+
+The API returns a JSON error with a message and field details where applicable. It uses `400` for invalid input, `404` for missing records, `409` for stale revisions, `413` for oversized requests, and `422` for invalid stage operations. Unexpected server errors return a generic `500` response.
+
+## Tests
+
+| Command | Coverage |
+| --- | --- |
+| `npm run test:quick` | Stage rules, validation before database access, malformed JSON, bad IDs, unknown routes, oversized requests, and health response |
+| `npm run test:integration` | Real MongoDB writes, date normalization, filters, edits, deletion, competing stage changes, and final-stage behavior |
+| `npm test` | Both test suites |
+| `npm run build` | Production client build |
+
+The integration suite creates and drops a uniquely named test database. It defaults to local MongoDB on port 27017. Set `TEST_MONGODB_URI` for another test server with create and drop access. It never uses `MONGODB_DB`.
+
+## Code0 usage
+
+The [Code0 verification worksheet](docs/code0.md) contains four planned VS Code extension tasks. Each task is marked pending until it has been performed and independently verified.
+
+## Known limitations
+
+- Single-user local workspace. Public hosting would require authentication and authorization.
+- One active next action per application. Dates are shown in the browser’s timezone. There are no email or push reminders.
+- The application list loads all records, which is suitable for a student’s placement season. A multi-user version would need server-side pagination and indexes for its query patterns.
+- Final stages cannot be reopened. Deletion removes both the record and its history.
